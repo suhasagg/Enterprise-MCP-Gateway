@@ -2498,4 +2498,82 @@ The defining architectural principle is:
 
 That is the difference between connecting an agent to MCP and operating MCP as an enterprise platform.
 
+## Microsoft / Azure engineering — repository-specific visual gallery
 
+**Enterprise MCP governance on Azure.** The README describes tool registry, dynamic filtering, identity, PEP/PDP, approvals, idempotency, quotas, observability and production deployment. Implement or verify each seam before enabling Microsoft tools.
+
+Independent proposed adaptations; no claim of live Microsoft integration, internal architecture, certification or measured results.
+
+### 01. Azure MCP gateway context
+
+![Enterprise-MCP-Gateway: Azure MCP gateway context](docs/graphics/microsoft-azure/01-azure-mcp-gateway-context.svg)
+
+**Concept and step-by-step workflow:** Authenticate caller and workload, enforce registered server identity and tool policy before dispatch. Return bounded output with invocation trace.
+
+**Diagram reading guide:** Enterprise agent → Entra authentication; Entra authentication → Gateway PEP; Gateway PEP → Policy decision; Policy decision → Approved MCP server. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Reuse existing gateway architecture and MCP transport boundary; register Foundry Toolbox endpoints and supported auth only after provisioning.
+
+**Expected outputs, failure handling and validation:** Test unauthorized server and expired identity; no direct model access to credentials.
+
+### 02. Versioned tool schema governance
+
+![Enterprise-MCP-Gateway: Versioned tool schema governance](docs/graphics/microsoft-azure/02-versioned-tool-schema-governance.svg)
+
+**Concept and step-by-step workflow:** Fingerprint descriptors, classify actual effects, approve schema version and filter discovery by tenant. Revalidate each invocation against pinned version.
+
+**Diagram reading guide:** MCP descriptor → Schema fingerprint; Schema fingerprint → Review effect class; Review effect class → Approved registry; Approved registry → Filtered discovery. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Reuse documented registry/versioning and cache invalidation; add reviewed Microsoft Graph/Work IQ manifests where supported.
+
+**Expected outputs, failure handling and validation:** Tool poisoning or schema drift blocks invocation; no automatic acceptance of new tools.
+
+### 03. Delegated identity boundary
+
+![Enterprise-MCP-Gateway: Delegated identity boundary](docs/graphics/microsoft-azure/03-delegated-identity-boundary.svg)
+
+**Concept and step-by-step workflow:** Preserve user and workload identities separately; evaluate permitted resource/effect and acquire correct scoped credential without exposing secret to agent.
+
+**Diagram reading guide:** User token → Permission intersection; Agent workload → Permission intersection; Permission intersection → Credential broker; Credential broker → Target resource. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Map Entra authentication and managed identity to existing broker design; use delegated flow where required, not blanket app-only rights.
+
+**Expected outputs, failure handling and validation:** Test wrong audience, cross-tenant and revoked access; fail closed.
+
+### 04. Rate limiting and admission
+
+![Enterprise-MCP-Gateway: Rate limiting and admission](docs/graphics/microsoft-azure/04-rate-limiting-and-admission.svg)
+
+**Concept and step-by-step workflow:** Check tenant and tool quotas, bounded concurrency and remaining deadline before dispatch; use backpressure rather than unbounded queues.
+
+**Diagram reading guide:** Tenant request → Per-tool quota; Per-tool quota → Concurrency budget; Concurrency budget → Deadline admission; Deadline admission → Dispatch or reject. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Reuse documented admission/rate-limit contracts; integrate Azure-managed cache or durable counters only after atomicity tests.
+
+**Expected outputs, failure handling and validation:** Test burst, cancellation and quota exhaustion; enforce tenant fairness.
+
+### 05. Bound approval and ambiguous effect
+
+![Enterprise-MCP-Gateway: Bound approval and ambiguous effect](docs/graphics/microsoft-azure/05-bound-approval-and-ambiguous-effect.svg)
+
+**Concept and step-by-step workflow:** Persist digest and approval, check current grant and schema, record dispatch before external effect and reconcile uncertain outcome.
+
+**Diagram reading guide:** Write intent → Exact action digest; Exact action digest → Reviewer decision; Reviewer decision → Dispatch ledger; Dispatch ledger → Reconcile result. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Reuse approval and idempotency model; add provider correlation for Graph writes if separately implemented.
+
+**Expected outputs, failure handling and validation:** Reject replay and changed payload; do not blindly retry uncertain write.
+
+### 06. Azure deployment failure gates
+
+![Enterprise-MCP-Gateway: Azure deployment failure gates](docs/graphics/microsoft-azure/06-azure-deployment-failure-gates.svg)
+
+**Concept and step-by-step workflow:** Validate failure of policy store, credential lookup and tracing independently; deny protected calls when authority unavailable and preserve auditability.
+
+**Diagram reading guide:** Gateway replica → Policy and registry; Gateway replica → Credential store; Gateway replica → Trace exporter; Policy and registry → Recovery test; Credential store → Recovery test; Trace exporter → Recovery test. Arrows describe proposed processing/dependencies, with branching semantics explained above.
+
+**How to adapt the current repository:** Adapt proposed Kubernetes deployment to AKS, Key Vault and Azure Monitor; verify network, retention and recovery separately.
+
+**Expected outputs, failure handling and validation:** No HA or measured SLO claimed; test replica restart, unavailable policy and audit redaction.
+
+References: [Foundry Toolbox](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/tool-catalog) · [Work IQ MCP](https://learn.microsoft.com/microsoft-365/copilot/extensibility/work-iq/mcp/overview) · [Microsoft Graph](https://learn.microsoft.com/en-us/graph/overview).
